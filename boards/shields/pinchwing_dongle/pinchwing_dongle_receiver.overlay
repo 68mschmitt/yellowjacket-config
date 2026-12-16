@@ -3,6 +3,7 @@
 #include "pinchwing-input.dtsi"
 #include "pinchwing-power.dtsi"
 #include <input/processors.dtsi>
+#include <dt-bindings/zmk/input_transform.h>
 
 &power_left {
     status = "okay";
@@ -32,7 +33,9 @@
 
         mouse_layer {
             layers = <3>; /* MOUS_L in config/yellowjacket.keymap */
-            input-processors = <&zip_xy_scaler 1 1>;
+            /* Rotate motion 90 degrees CCW: x' = y, y' = -x (swap runs before invert). */
+            input-processors = <&zip_xy_scaler 1 1>,
+                               <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_Y_INVERT)>;
         };
     };
 };
