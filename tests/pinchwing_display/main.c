@@ -2,14 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <lvgl.h>
-#include <drivers/input_processor.h>
 #include <zmk/keymap.h>
 #include "pinchwing_pet.h"
 #include "cat_overlays.h"
 #include "bongo_cat.h"
 
 uint32_t test_now;
-unsigned int test_wpm, test_layers = 1, test_locks;
+unsigned int test_wpm, test_layers = 1;
 static unsigned int flushes;
 static uint16_t pixels[240 * 240];
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *data) {
@@ -75,30 +74,12 @@ static void screenshot(const char *name, unsigned int layer) {
     fclose(out);
 }
 
-static void check_rotation(void) {
-    for (int locked = 0; locked < 2; locked++) {
-        test_locks = (1U << CAT_ARROWS) | (locked << CAT_MOUSE);
-        struct input_event events[] = {
-            {0, INPUT_EV_REL, INPUT_REL_X, 7}, {1, INPUT_EV_REL, INPUT_REL_Y, -4},
-            {1, INPUT_EV_REL, INPUT_REL_WHEEL, 2}, {1, INPUT_EV_MSC, 1, 1600},
-        };
-        for (int i = 0; i < 4; i++)
-            assert(test_rotation->handle_event(NULL, &events[i], 0, 0, NULL) == ZMK_INPUT_PROC_CONTINUE);
-        assert(events[0].code == (locked ? INPUT_REL_Y : INPUT_REL_X) && events[0].value == 7);
-        assert(events[1].code == (locked ? INPUT_REL_X : INPUT_REL_Y) && events[1].value == (locked ? 4 : -4));
-        assert(!events[0].sync && events[1].sync);
-        assert(events[2].code == INPUT_REL_WHEEL && events[2].value == 2);
-        assert(events[3].code == 1 && events[3].value == 1600);
-    }
-    test_locks = 0;
-}
-
-static void check_reactions(lv_obj_t *screen, bool serious) {
+static void check_reactions(lv_obj_t *screen, bool serious, unsigned int mouse_layer) {
     test_wpm = 0;
     /* Stop on a different layer first so the next entry resets the chase. */
     test_layers = 1 | (1U << CAT_FUNCTIONS);
     step(100);
-    test_layers = 1 | (1U << CAT_MOUSE) | (1U << CAT_RECORDING);
+    test_layers = 1 | (1U << mouse_layer) | (1U << CAT_RECORDING);
     step(100);
     const char *const *caption = cat_activities[CAT_MOUSE].captions[serious];
     assert(has_caption(screen, caption[0]));
@@ -174,7 +155,6 @@ static void check_reactions(lv_obj_t *screen, bool serious) {
 }
 
 int main(void) {
-    check_rotation();
     lv_init();
     lv_display_t *display = lv_display_create(240, 240);
     static uint16_t buffer[240 * 24];
@@ -208,7 +188,7 @@ int main(void) {
             assert(cat_overlay_frames[cat_activities[scene].icon[mode]][0].count == 1);
     for (unsigned int round = 0; round < 3; round++) {
         if (round) pinchwing_pet_toggle_serious();
-        for (unsigned int layer = 0; layer < CAT_LAYER_COUNT; layer++) {
+        for (unsigned int layer = 0; layer < ZMK_KEYMAP_LAYERS_LEN; layer++) {
             lv_label_set_text(layer_label, zmk_keymap_layer_name(layer));
             test_layers = 1 | (1U << layer);
             test_wpm = 95;
@@ -221,7 +201,7 @@ int main(void) {
                 assert(has_caption(screen, round == 1 ? "BILLABLE HOURS" : "HYPERSPACE: MEOW"));
             }
             screenshot(round == 1 ? "serious" : "layer", layer);
-            test_layers |= 1U << 10;
+            test_layers |= 1U << CAT_RECORDING;
             for (unsigned int frame = 0; frame < 20; frame++) step(100);
             test_wpm = 0;
             step(16000);
@@ -231,10 +211,12 @@ int main(void) {
             step(100);
         }
     }
-    lv_label_set_text(layer_label, "Mouse 90 CW");
-    check_reactions(screen, false);
+    lv_label_set_text(layer_label, zmk_keymap_layer_name(CAT_MOUSE));
+    check_reactions(screen, false, CAT_MOUSE);
     pinchwing_pet_toggle_serious();
-    check_reactions(screen, true);
+    const unsigned int locked_mouse = ZMK_KEYMAP_LAYERS_LEN - 1;
+    lv_label_set_text(layer_label, zmk_keymap_layer_name(locked_mouse));
+    check_reactions(screen, true, locked_mouse);
     pinchwing_pet_toggle_serious();
     test_layers = 1;
     test_wpm = 0;
@@ -243,7 +225,7 @@ int main(void) {
     assert(has_caption(screen, "all paws on deck"));
     lv_mem_monitor_t memory;
     lv_mem_monitor(&memory);
-    printf("PASS: both modes, all layers, swats, streaks, recording, idle/wake, warp; %u flushes; heap free %zu, largest %zu\n",
+    printf("PASS: all layers, both modes, swats, streaks, recording, idle/wake, warp; %u flushes; heap free %zu, largest %zu\n",
            flushes, memory.free_size, memory.free_biggest_size);
     return 0;
 }

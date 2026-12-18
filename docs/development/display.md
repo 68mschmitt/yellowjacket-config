@@ -5,18 +5,27 @@
 These experiments run on the **Pinchwing round receiver**. Keep the existing
 half firmware and pairing. The plain and SHARP receivers keep their controls.
 
-- **Hold Backspace:** Mouse with the usual sensor direction.
-- **Tap Tab + V or Enter + K together:** lock Mouse. The title changes to
-  **Mouse 90 CW**. Relative motion rotates clockwise: right moves down and
-  down moves left. Use either combo again to unlock. Scrolling, clicks and
-  DPI commands keep their mappings. Motion stays off outside Mouse.
+- **Hold Backspace:** use the original **Mouse** layer while held.
+- **Tap Tab + V or Enter + K together:** toggle the separate **Mouse 90 CW**
+  layer. Rightward motion moves the pointer down; downward motion moves it
+  left. Use either combo again to unlock. While locked, Backspace is MB4.
 - **Hold X for System, then tap S:** toggle **Serious Mode**. The cat puts on
   a tie and gets to work. Repeat to clock out. This is a local display action;
   the host receives no S keystroke. A reboot starts in normal mode.
+- **Update firmware:** see the [per-board bootloader shortcuts](auto-flash.md).
 
-The receiver reads the existing Mouse layer's lock state in
-`src/pointing/pinchwing_rotation.c`. Holding and locking share the same
-bindings, middle-click combo and display scene.
+| Action | Mouse (held) | Mouse 90 CW (locked) |
+| --- | --- | --- |
+| Left / right click | L / Y | K / J |
+| Scroll up / down | U / E | M / N |
+| Scroll left / right | H / period | H / L |
+| MB4 / MB5 | N / I | Backspace / Enter |
+| Middle click | Comma or U + E | U + E |
+| DPI up / down | J / M or B / G | B / G |
+
+Both layers keep W/F/P for right/middle/left click and share the mouse
+chase. `config/pinchwing_dongle.keymap` selects the optical transform by
+layer. The receiver suppresses optical motion outside both layers.
 
 ## Playing along
 
@@ -95,7 +104,9 @@ python3 scripts/check-pinchwing-uf2.py /path/to/pinchwing_dongle_round.uf2
 ```
 
 The display test compiles the actual renderer against the firmware's LVGL
-checkout with a 48 KiB heap. It checks held and locked motion, swats, streaks,
+checkout with a 48 KiB heap. It checks both mouse scenes, swats, streaks,
 both modes, recording over another layer, sleep/wake, and warp, and writes native-resolution
-PPM captures under `build/tests/pinchwing-display/`. Hardware SPI timing and
-on-device appearance still require a physical check.
+PPM captures under `build/tests/pinchwing-display/`. After a round build with
+`make ready-dongle`, `make test-flash` checks the merged keymap, optical
+transforms and bootloader bindings. Verify pointer movement, SPI timing and
+on-device appearance on hardware.

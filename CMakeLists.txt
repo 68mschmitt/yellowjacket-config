@@ -21,7 +21,6 @@ if(CONFIG_SHIELD_PINCHWING_SHARP OR CONFIG_SHIELD_PINCHWING_ROUND)
 endif()
 
 target_sources_ifdef(CONFIG_SHIELD_PINCHWING_ROUND app PRIVATE
-                      ${CMAKE_CURRENT_SOURCE_DIR}/src/pointing/pinchwing_rotation.c
                       ${CMAKE_CURRENT_SOURCE_DIR}/src/behaviors/behavior_pinchwing_serious.c
                       ${CMAKE_CURRENT_SOURCE_DIR}/src/display/pinchwing_pet.c
                       ${CMAKE_CURRENT_SOURCE_DIR}/src/display/pinchwing_scenes.c

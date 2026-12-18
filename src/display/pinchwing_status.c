@@ -71,12 +71,6 @@ static void refresh(lv_timer_t *timer) {
     zmk_keymap_layer_index_t index = zmk_keymap_highest_layer_active();
     zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(index);
     const char *name = zmk_keymap_layer_name(id);
-#if IS_ENABLED(CONFIG_SHIELD_PINCHWING_ROUND)
-    if (id == DT_PROP_BY_IDX(DT_PATH(mouse_listener, mouse_layer), layers, 0) &&
-        zmk_keymap_layer_locked(id)) {
-        name = "Mouse 90 CW";
-    }
-#endif
     if (IS_ENABLED(CONFIG_SHIELD_PINCHWING_ROUND) && name && name[0]) {
         snprintf(text, sizeof(text), "%s", name);
     } else {

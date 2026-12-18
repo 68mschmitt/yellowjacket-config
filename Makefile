@@ -18,7 +18,7 @@ LOGGING_SNIPPET ?= zmk-usb-logging
 
 .PHONY: help test-dm clean-dm build-yj1-left build-logging
 
-.PHONY: test-display preview-cats build-dongle
+.PHONY: test-display preview-cats build-dongle ready-dongle test-flash
 test-display: ## Render every cat layer using real LVGL (set LVGL_DIR).
 	bash tests/pinchwing_display/run.sh
 
@@ -27,6 +27,13 @@ preview-cats: ## Open the playable desktop cat-layer demo.
 
 build-dongle: ## Build all Pinchwing dongle targets (set ZMK_APP).
 	ZMK_APP="$(ZMK_APP)" bash scripts/build-pinchwing-dongle.sh
+
+TARGETS ?= round left right
+ready-dongle: ## Build and stage one-shot USB updates (TARGETS="round left right").
+	ZMK_APP="$(ZMK_APP)" bash scripts/build-pinchwing-dongle.sh --ready $(TARGETS)
+
+test-flash: ## Exercise the Pinchwing updater with simulated USB devices.
+	python3 -m unittest discover -s tests/pinchwing_flash -v
 
 help: ## Show available make targets and common override variables.
 	@printf 'Targets:\n'

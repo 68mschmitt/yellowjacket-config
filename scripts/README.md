@@ -6,6 +6,7 @@ Run commands from the repository root.
 | --- | --- |
 | `build-pinchwing-dongle.sh` | Build all dongle/half/display/reset targets in an initialized west workspace |
 | `check-pinchwing-uf2.py` | Check UF2 block integrity and conservative legacy bootloader size |
+| `pinchwing_flash.py` / `pinchwing-flash.service` | [Stage and automatically flash](../docs/development/auto-flash.md) one checked image per registered board on Linux |
 | `convert-bongo-cat.py` | Regenerate original body and paw sprite C data |
 | `convert-cat-overlays.py` | Export demo props into compact firmware tiles |
 | `publish-pinchwing-release.py` | Validate and publish a versioned round-display bundle with compatible halves, logs, checksums, and source/dependency provenance |

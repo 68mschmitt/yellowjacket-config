@@ -1,0 +1,12 @@
+[Unit]
+Description=Flash staged Pinchwing firmware on registered USB bootloader arrival
+
+[Service]
+ExecStart=/usr/bin/python3 -u %h/.local/share/pinchwing-flash/pinchwing_flash.py watch
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

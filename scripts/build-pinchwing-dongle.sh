@@ -4,12 +4,38 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 : "${ZMK_APP:?Set ZMK_APP to the absolute path of zmk/app in your west workspace}"
-build_root="${PINCHWING_BUILD_DIR:-$repo/build/pinchwing-dongle}"
-output="${PINCHWING_OUTPUT_DIR:-$repo/build/firmware/pinchwing-dongle/development}"
+artifacts=(pinchwing_dongle_left pinchwing_dongle_right pinchwing_dongle_receiver
+           pinchwing_dongle_display pinchwing_dongle_round settings_reset)
+ready=()
+suffix=""
+if [[ "${1:-}" == --ready ]]; then
+    shift
+    if (( $# == 0 )); then
+        echo "Specify one or more of round, left, right" >&2
+        exit 2
+    fi
+    ready=("$@")
+    artifacts=()
+    for role in "${ready[@]}"; do
+        case "$role" in
+            round|left|right) artifacts+=("pinchwing_dongle_$role") ;;
+            *) echo "Unknown auto-flash target: $role" >&2; exit 2 ;;
+        esac
+    done
+    suffix="/hotkeys"
+    # A failed rebuild must not leave the old image queued for this board.
+    python3 "$repo/scripts/pinchwing_flash.py" disarm "${ready[@]}"
+    python3 "$repo/scripts/pinchwing_flash.py" status
+elif (( $# )); then
+    echo "Usage: $0 [--ready round|left|right ...]" >&2
+    exit 2
+fi
+build_root="${PINCHWING_BUILD_DIR:-$repo/build/pinchwing-dongle$suffix}"
+output="${PINCHWING_OUTPUT_DIR:-$repo/build/firmware/pinchwing-dongle/development$suffix}"
 mkdir -p "$build_root" "$output"
 cd "$ZMK_APP"
 
-for artifact in pinchwing_dongle_left pinchwing_dongle_right pinchwing_dongle_receiver pinchwing_dongle_display pinchwing_dongle_round settings_reset; do
+for artifact in "${artifacts[@]}"; do
     shield="$artifact"
     if [[ "$artifact" == pinchwing_dongle_display ]]; then
         shield="pinchwing_dongle_receiver pinchwing_sharp"
@@ -24,7 +50,7 @@ for artifact in pinchwing_dongle_left pinchwing_dongle_right pinchwing_dongle_re
         tail -n 80 "$output/$artifact.log"
         exit 1
     fi
-    if [[ "$artifact" == pinchwing_dongle_round ]]; then
+    if [[ "$artifact" == pinchwing_dongle_round || ${#ready[@]} -gt 0 ]]; then
         python "$repo/scripts/check-pinchwing-uf2.py" "$build_root/$artifact/zephyr/zmk.uf2"
     fi
     cp "$build_root/$artifact/zephyr/zmk.uf2" "$output/$artifact.uf2"
@@ -56,3 +82,6 @@ with open(sys.argv[1], "w") as f:
 PY
 (cd "$output" && sha256sum ./*.uf2 > SHA256SUMS)
 echo "Firmware saved to $output"
+for role in "${ready[@]}"; do
+    python3 "$repo/scripts/pinchwing_flash.py" stage "$role" "$build_root/pinchwing_dongle_$role"
+done

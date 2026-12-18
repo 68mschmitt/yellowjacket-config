@@ -2,8 +2,11 @@
 #include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
 #include <zephyr/dt-bindings/display/panel.h>
 
-/* Only this receiver gives the System layer's S key a local action. */
+/* These System bindings belong to the round receiver only. */
+#define PINCHWING_ROUND_RECEIVER
+#define YJ_SYSTEM_W &pw_boot 0 0
 #define YJ_SYSTEM_S &serious
+#define YJ_SYSTEM_Y &pw_boot 0 0
 
 &pinctrl {
     round_spi_default: round_spi_default {
@@ -36,17 +39,14 @@
             #binding-cells = <0>;
             display-name = "Serious Mode";
         };
-    };
-
-    rotate_locked: rotate_locked {
-        compatible = "zmk,input-processor-pinchwing-rotation";
-        #input-processor-cells = <0>;
-    };
-
-    /* Inherit the receiver's layer filter and its off-layer motion gate. */
-    mouse_listener {
-        mouse_layer {
-            input-processors = <&rotate_locked>;
+        /* Preserve the physical key's event source for peripheral resets.
+         * The L+U combo below the keymap uses the same guard on the central. */
+        pw_boot: guarded_bootloader {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <1200>;
+            bindings = <&bootloader>, <&none>;
         };
     };
 
