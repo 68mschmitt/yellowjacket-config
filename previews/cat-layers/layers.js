@@ -1,7 +1,7 @@
 /* Layer-specific props, drawn around the original cat sprites. */
 "use strict";
 const layers = {
-  base: ["Base", "all paws on deck", "HYPERSPACE: MEOW"],
+  base: ["Base", "all paws on deck", "keeping the beat"],
   number: ["Number", "counting on my paws", "carry the tuna"],
   arrows: ["Arrows", "ready for takeoff", "captain whiskers"],
   mouse: ["Mouse", "stay right there...", "almost had it!"],
@@ -9,10 +9,125 @@ const layers = {
   system: ["System", "mission control", "all systems purring"],
   brackets: ["Brackets", "if I fits, I sits", "{ snug as a cat }"],
   nomods: ["No Mods", "just my type", "letters, paw by paw"],
-  recsel: ["RecSel", "which reel? ?", "ready when you are"],
-  playsel: ["PlaySel", "pick a mixtape ?", "encore?"],
+  recsel: ["RecSel", "which reel?", "ready when you are"],
+  playsel: ["PlaySel", "pick a mixtape", "encore?"],
   recording: ["Recording", "saving every paw", "tape is rolling"],
 };
+
+// These thresholds, icons and captions are exported to the firmware too.
+// Mouse has a spatial target instead of a tap count.
+function activity(goal, icon, success, workIcon, idle, active, done) {
+  return { goal, icons: [icon, workIcon], success, work: [idle, active, done] };
+}
+const activities = {
+  base: activity(6, "note", "drum solo!", "sheet", "Per my last meow", "Filing paperwork", "Inbox zero!"),
+  number: activity(3, "coin", "tuna jackpot!", "chart", "Q4 tuna forecast", "Auditing treats", "Budget approved"),
+  arrows: activity(3, "rocket", "we have liftoff!", "case", "Travel request", "Routing luggage", "Business trip!"),
+  mouse: activity(0, "star", "gotcha!", "check", "Mouse compliance", "Under review", "Case closed."),
+  functions: activity(2, "star", "double purr spell!", "check", "Permit office", "Checking forms", "Nap permit issued"),
+  system: activity(2, "signal", "signal acquired!", "mail", "On a very real call", "Following up", "Reply all. Again."),
+  brackets: activity(2, "heart", "a perfect fit!", "folder", "Records office", "Sorting boxes", "Filed under C"),
+  nomods: activity(5, "sheet", "hot off the press!", "mail", "Drafting a memo", "Adding footnotes", "Sent to everyone"),
+  recsel: activity(1, "star", "action!", "folder", "Pick a case file", "Opening records", "For the record"),
+  playsel: activity(1, "note", "press play!", "case", "Pick a briefing", "Finding minutes", "Meeting resumed"),
+  recording: activity(4, "note", "platinum tape!", "sheet", "Taking minutes", "On the record", "Minutes approved"),
+};
+
+function seriousFace(nod) {
+  // Attached to the body, behind the glasses, headset and moving paws.
+  line(72, 136 + nod, 91, 143 + nod, ink, 4);
+  line(130, 147 + nod, 148, 139 + nod, ink, 4);
+  ellipse(105, 153, 16, 8, "#f7faf7");
+  line(97, 155, 112, 156, ink, 3);
+  path(c => {
+    c.moveTo(94, 160); c.lineTo(102, 167); c.lineTo(106, 162);
+    c.lineTo(111, 167); c.lineTo(119, 161);
+  }, "#c4dbeb");
+  path(c => {
+    c.moveTo(102, 163); c.lineTo(110, 163); c.lineTo(108, 167);
+    c.lineTo(112 - nod * 4, 176); c.lineTo(107 - nod * 4, 180);
+    c.lineTo(102 - nod * 4, 176); c.lineTo(104, 167); c.closePath();
+  }, "#eb5966");
+}
+
+function paperwork(stampDown, permits) {
+  const x = permits ? 122 : 78;
+  for (let i = 0; i < 3; i++) {
+    box(x - 23 + i * 2, 175 - i * 3, 46, 13, "#fff7df");
+  }
+  line(x - 14, 174, x - 1, 174, "#72869d");
+  line(x - 14, 178, x - 6, 178, "#72869d");
+  if (stampDown) line(x + 7, 177, x + 17, 177, "#ea5966", 3);
+  const y = stampDown ? 170 : 157;
+  ellipse(x + 12, y - 5, 6, 6, "#e35a65", ink);
+  box(x + 2, y, 20, 5, "#90543f");
+  if (permits) return;
+  ellipse(177, 177, 8, 6, null, "#96c5d5");
+  box(149, 166, 26, 21, "#56bbd5");
+  ellipse(162, 166, 13, 3, "#704526", ink);
+  for (const dx of [-4, 4]) {
+    line(162 + dx, 158, 160 + dx + stampDown * 4, 151, "#acc6d5");
+  }
+}
+
+// One 24px tile per accent. The receiver moves the tiles without re-decoding
+// a full frame for each step of a flight, swat or shower of coins.
+function accent(kind, x, y) {
+  const gold = "#ffd879", coral = "#ff7380", green = "#69edb3";
+  ctx.save();
+  ctx.translate(x, y);
+  switch (kind) {
+    case "note":
+      line(-5, 5, -5, -6, gold, 3); line(-5, -6, 6, -9, gold, 3);
+      line(6, -9, 6, 2, gold, 3);
+      for (const i of [0, 1]) ellipse(-7 + i * 11, 6 - i * 3, 4, 3, gold, ink);
+      break;
+    case "coin":
+      ellipse(0, 0, 9, 9, gold, ink); ellipse(0, 0, 6, 6, "#e89830");
+      line(0, -3, 0, 3, "#fff1b6", 3); break;
+    case "rocket":
+      path(c => { c.moveTo(-4, 3); c.lineTo(-8, 10); c.lineTo(-1, 7); }, gold, coral);
+      path(c => { c.moveTo(-9, 1); c.lineTo(0, -6); c.lineTo(9, -9);
+        c.lineTo(6, 0); c.lineTo(0, 9); c.lineTo(-1, 3); c.closePath(); }, white);
+      ellipse(3, -3, 3, 3, cyan, ink); break;
+    case "star":
+    case "heart":
+      if (kind === "heart") {
+        path(c => { c.moveTo(0, 8); c.bezierCurveTo(-19, -4, -5, -13, 0, -5);
+          c.bezierCurveTo(5, -13, 19, -4, 0, 8); }, coral);
+      } else {
+        path(c => {
+          for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5, r = i % 2 ? 5 : 10;
+            c.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
+          }
+          c.closePath();
+        }, gold);
+      }
+      break;
+    case "signal":
+    case "chart":
+      for (let i = 0; i < 3; i++) box(-9 + i * 7, 3 - i * 6, 5, 6 + i * 6, kind === "chart" ? green : cyan);
+      break;
+    case "sheet":
+      box(-7, -9, 14, 18, "#fff8df");
+      for (let i = -5; i <= 4; i += 4) line(-4, i, 4, i, "#6e809a", 1.5);
+      break;
+    case "check":
+      ellipse(0, 0, 10, 10, green, ink);
+      line(-5, 0, -1, 4, ink, 3); line(-1, 4, 5, -4, ink, 3); break;
+    case "mail":
+      box(-10, -7, 20, 14, white); line(-9, -6, 0, 1); line(0, 1, 9, -6);
+      ellipse(0, 1, 2, 2, coral); break;
+    case "case":
+      box(-4, -9, 8, 6, "#efd4a0"); box(-10, -5, 20, 13, "#b87c53");
+      line(-9, 0, 9, 0); box(-2, -1, 4, 4, gold, null); break;
+    case "folder":
+      box(-9, -8, 9, 6, gold); box(-10, -5, 20, 13, gold);
+      box(-7, -2, 8, 4, "#fff8df", null); break;
+  }
+  ctx.restore();
+}
 function box(x, y, w, h, fill, stroke = ink) {
   path(c => c.rect(x, y, w, h), fill, stroke);
 }

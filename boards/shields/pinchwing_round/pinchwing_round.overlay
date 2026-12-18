@@ -2,6 +2,9 @@
 #include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
 #include <zephyr/dt-bindings/display/panel.h>
 
+/* Only this receiver gives the System layer's S key a local action. */
+#define YJ_SYSTEM_S &serious
+
 &pinctrl {
     round_spi_default: round_spi_default {
         group1 {
@@ -27,6 +30,26 @@
 };
 
 / {
+    behaviors {
+        serious: serious_mode {
+            compatible = "zmk,behavior-pinchwing-serious";
+            #binding-cells = <0>;
+            display-name = "Serious Mode";
+        };
+    };
+
+    rotate_locked: rotate_locked {
+        compatible = "zmk,input-processor-pinchwing-rotation";
+        #input-processor-cells = <0>;
+    };
+
+    /* Inherit the receiver's layer filter and its off-layer motion gate. */
+    mouse_listener {
+        mouse_layer {
+            input-processors = <&rotate_locked>;
+        };
+    };
+
     chosen {
         zephyr,display = &round_display;
     };

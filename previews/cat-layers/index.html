@@ -27,13 +27,15 @@ Each demo cycles through idle → active → catnap. Choose Interactive to drive
   <label>Layer <select id="layer"><option value="tour">All layers · tour</option><option value="base">Base</option><option value="number">Number</option><option value="arrows">Arrows</option><option value="mouse">Mouse</option><option value="functions">Functions</option><option value="system">System</option><option value="brackets">Brackets</option><option value="nomods">No Mods</option><option value="recsel">RecSel</option><option value="playsel">PlaySel</option><option value="recording">Recording</option></select></label>
   <label>Scene <select id="mode"><option value="demo">Auto demo</option><option value="interactive">Interactive</option><option value="hunt">Idle</option><option value="swat">Active</option><option value="sleep">Catnap</option></select></label>
   <label><input type="checkbox" id="record">Recording overlay</label>
+  <label><input type="checkbox" id="serious">Serious Mode · S</label>
   <button id="left">Left paw · A</button><button id="right">Right paw · L</button>
   <button id="pause">Pause</button>
   <label>Speed <select id="speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option></select></label>
 </div>
 <p id="state" aria-live="polite"></p>
-<small>Animation study · 10 frames/sec, matching the current firmware timer. Status values are mock data.
-In Interactive, use A/L or the paw buttons; the cat dozes after 15 seconds without input.</small>
+<small>Try Mouse: tap A or L as the mouse passes under that paw. On Base, alternate six beats.
+On Brackets, type a matching pair. S toggles office hours. The firmware shortcut is hold X, tap S.
+Status values are simulated.</small>
 <script src="layers.js"></script>
 <script src="preview.js"></script>
 </html>

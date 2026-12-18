@@ -10,6 +10,7 @@ set(LV_CONF_BUILD_DISABLE_EXAMPLES ON CACHE BOOL "" FORCE)
 set(LV_CONF_BUILD_DISABLE_DEMOS ON CACHE BOOL "" FORCE)
 add_subdirectory("${LVGL_DIR}" lvgl)
 add_executable(display_test main.c
+  ../../src/pointing/pinchwing_rotation.c
   ../../src/display/pinchwing_pet.c
   ../../src/display/pinchwing_scenes.c
   ../../src/display/cat_overlays.c
