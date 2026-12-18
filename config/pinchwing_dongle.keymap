@@ -1,2 +1,18 @@
 /* All three parts share the same behavior names for split DPI commands. */
 #include "yellowjacket_mouse.keymap"
+
+/* Pinchwing dongle mouse layer: right-hand cluster around the home row.
+ *   K = left click   J = right click   M = scroll up   N = scroll down
+ *   H = scroll left  L = scroll right  Backspace = MB4  Enter = MB5 */
+/ {
+    keymap {
+        mouse_layer {
+            bindings = <
+                        &mkp MB2 &mkp MB3 &mkp MB1 &dpi 1   &mkp MB2       &msc SCRL_RIGHT &trans         &trans
+                &trans  &trans   &trans   &trans   &dpi 0   &msc SCRL_UP   &msc SCRL_DOWN  &trans         &trans &trans
+                &trans  &trans   &trans   &trans   &trans   &mkp MB1       &msc SCRL_LEFT  &trans         &trans &trans
+                                         &trans &trans    &mkp MB4 &mkp MB5
+            >;
+        };
+    };
+};
