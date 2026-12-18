@@ -3,7 +3,6 @@
 #include "pinchwing-input.dtsi"
 #include "pinchwing-power.dtsi"
 #include <input/processors.dtsi>
-#include <dt-bindings/zmk/input_transform.h>
 
 &power_left {
     status = "okay";
@@ -31,15 +30,6 @@
         /* Ignore optical motion unless the mouse layer is active. */
         input-processors = <&zip_xy_scaler 0 1>;
 
-        /* Listed first so the locked layer wins if both are active. */
-        mouse_lock_layer {
-            layers = <11>; /* MLCK_L in config/pinchwing_dongle.keymap */
-            /* Rotate motion 90 degrees: x' = -y, y' = x (swap runs before invert). */
-            input-processors = <&zip_xy_scaler 1 1>,
-                               <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)>;
-        };
-
-        /* Held mouse layer keeps the sensor's original orientation. */
         mouse_layer {
             layers = <3>; /* MOUS_L in config/yellowjacket.keymap */
             input-processors = <&zip_xy_scaler 1 1>;

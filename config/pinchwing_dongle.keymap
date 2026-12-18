@@ -1,46 +1,18 @@
 /* All three parts share the same behavior names for split DPI commands. */
 #include "yellowjacket_mouse.keymap"
 
-/* Locked mouse layer. The tog_mouse combos turn this on instead of MOUS_L, so
- * the receiver can rotate optical motion only while the layer is locked;
- * holding Backspace still uses MOUS_L with the sensor's original orientation.
- * It is appended after DMR_L, giving it index 11, which
- * boards/shields/pinchwing_dongle/pinchwing_dongle_receiver.overlay matches. */
-#define MLCK_L 11
-
-/* Right-hand mouse cluster, shared by the held and locked mouse layers:
+/* Pinchwing dongle mouse layer: right-hand cluster around the home row.
  *   K = left click   J = right click   M = scroll up   N = scroll down
  *   H = scroll left  L = scroll right  Backspace = MB4  Enter = MB5 */
-#define PINCHWING_MOUSE_BINDINGS \
-                &mkp MB2 &mkp MB3 &mkp MB1 &dpi 1   &mkp MB2       &msc SCRL_RIGHT &trans &trans \
-        &trans  &trans   &trans   &trans   &dpi 0   &msc SCRL_UP   &msc SCRL_DOWN  &trans &trans &trans \
-        &trans  &trans   &trans   &trans   &trans   &mkp MB1       &msc SCRL_LEFT  &trans &trans &trans \
-                                 &trans &trans    &mkp MB4 &mkp MB5
-
 / {
-    combos {
-        combo_tog_mouse_r {
-            bindings = <&tog MLCK_L>;
-        };
-
-        combo_tog_mouse_l {
-            bindings = <&tog MLCK_L>;
-        };
-
-        mouse_middle {
-            layers = <MOUS_L MLCK_L>;
-        };
-    };
-
     keymap {
         mouse_layer {
-            bindings = <PINCHWING_MOUSE_BINDINGS>;
-        };
-
-        /* Labelled "Mouse" so the displays show the mouse layer and scene. */
-        mouse_lock_layer {
-            label = "Mouse";
-            bindings = <PINCHWING_MOUSE_BINDINGS>;
+            bindings = <
+                        &mkp MB2 &mkp MB3 &mkp MB1 &dpi 1   &mkp MB2       &msc SCRL_RIGHT &trans         &trans
+                &trans  &trans   &trans   &trans   &dpi 0   &msc SCRL_UP   &msc SCRL_DOWN  &trans         &trans &trans
+                &trans  &trans   &trans   &trans   &trans   &mkp MB1       &msc SCRL_LEFT  &trans         &trans &trans
+                                         &trans &trans    &mkp MB4 &mkp MB5
+            >;
         };
     };
 };
