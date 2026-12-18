@@ -57,6 +57,37 @@ Follow-up checklist:
 - When adding any new layer after such a whitelist, remember that `layers` is opt-in; new layers will not receive combos until the whitelist is updated.
 - Hardware-test the `Z+X` record/stop and `C+D` playback triggers after moving or layer-restricting combos.
 
+## Pinchwing optical latency and startup order
+
+The right half sends X and Y as separate BLE notifications during diagonal
+motion. If the next connection starts too soon, a burst can spill into later
+intervals. All three receiver variants request
+3,750 µs between connections, halfway through the 7.5 ms split interval.
+Only the receiver needs updating. Keep the half firmware, DPI and pairing.
+
+After `make build-dongle`, run this on the local build directories (adjust
+the path if you set `PINCHWING_BUILD_DIR`):
+
+```sh
+python3 tests/pinchwing_power/check_split_spacing.py \
+  build/pinchwing-dongle/pinchwing_dongle_{receiver,display,round}
+```
+
+The test runs the build's Zephyr scheduling code with one simulated 1M link.
+On the original round build, the gap from the optical link to the next link
+was 1,587 µs with right first and 5,913 µs with right second. The new build
+calculates 3,750 µs in both orders. The round receiver felt more responsive
+in hardware testing. To check for a regression:
+
+1. Keep the round receiver powered, select USB output and switch off both
+   halves. Wait for `0/2 linked`.
+2. Power on **right first**, wait for `1/2 linked`, then power on left.
+   At `2/2 linked`, hold Backspace, draw quick circles and diagonals, and
+   stop abruptly. Check for stutter or motion continuing after the stop.
+3. Repeat with **left first**, keeping the same DPI and surface. Compare
+   both orders again with **Mouse 90 CW** locked. Also try reconnecting one
+   half while the other stays connected.
+
 ## Hardware verification gap
 
 The repository has a host test for the dynamic macro driver and CI firmware builds for every `build.yaml` target, but it does not currently have automated on-device coverage for the split keyboard, BLE behavior, pointing, deep sleep/wake, or physical combo ergonomics.

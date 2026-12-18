@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <lvgl.h>
+#include <zmk/keymap.h>
 #include "pinchwing_pet.h"
 #include "cat_overlays.h"
 #include "bongo_cat.h"
@@ -24,6 +25,9 @@ static void step(unsigned int ms) {
     lv_timer_handler();
     lv_refr_now(NULL);
     assert(lv_mem_test() == LV_RESULT_OK);
+}
+static void press(unsigned int side) {
+    pinchwing_pet_press(side, side ? 23 : 9);
 }
 static bool has_caption(lv_obj_t *screen, const char *caption) {
     for (unsigned int i = 0; i < lv_obj_get_child_count(screen); i++) {
@@ -56,9 +60,9 @@ static void check_paw_order(lv_obj_t *screen) {
     }
     assert(groups == 2); /* Scene props and recording badge; mouse has a smaller root. */
 }
-static void screenshot(unsigned int layer) {
+static void screenshot(const char *name, unsigned int layer) {
     char path[40];
-    snprintf(path, sizeof(path), "layer-%02u.ppm", layer);
+    snprintf(path, sizeof(path), "%s-%02u.ppm", name, layer);
     FILE *out = fopen(path, "wb");
     assert(out);
     fprintf(out, "P6\n240 240\n255\n");
@@ -69,6 +73,87 @@ static void screenshot(unsigned int layer) {
     }
     fclose(out);
 }
+
+static void check_reactions(lv_obj_t *screen, bool serious, unsigned int mouse_layer) {
+    test_wpm = 0;
+    /* Stop on a different layer first so the next entry resets the chase. */
+    test_layers = 1 | (1U << CAT_FUNCTIONS);
+    step(100);
+    test_layers = 1 | (1U << mouse_layer) | (1U << CAT_RECORDING);
+    step(100);
+    const char *const *caption = cat_activities[CAT_MOUSE].captions[serious];
+    assert(has_caption(screen, caption[0]));
+    press(1);
+    step(100); /* Mouse still in the centre. */
+    assert(has_caption(screen, caption[1]));
+    for (int i = 0; i < 6; i++) step(100);
+    assert(has_caption(screen, caption[0])); /* Passing a resting paw is safe. */
+    press(0);
+    step(100); /* Wrong paw. */
+    assert(has_caption(screen, caption[1]));
+    check_paw_order(screen);
+    press(1);
+    step(100);
+    assert(has_caption(screen, caption[2]));
+    screenshot(serious ? "audit" : "swat", 0);
+    for (int i = 1; i <= 10; i++) {
+        if (i == 2) press(1); /* Cannot restart a live bounce. */
+        step(100);
+        assert(has_caption(screen, caption[2]));
+        if (i == 5) screenshot(serious ? "audit" : "swat", i);
+    }
+    step(100);
+    assert(has_caption(screen, caption[0]));
+    for (int i = 0; i < 8; i++) step(100);
+    press(0); /* Mouse now in reach of the other paw. */
+    step(100);
+    assert(has_caption(screen, caption[2]));
+    step(16000);
+    assert(has_caption(screen, serious ? "Billable nap" : "truce until further notice"));
+
+    for (unsigned int layer = 0; layer < CAT_LAYER_COUNT; layer++) {
+        if (layer == CAT_MOUSE) continue;
+        test_layers = 1 | (1U << layer);
+        step(100);
+        const struct cat_activity *a = &cat_activities[layer];
+        if (layer == CAT_RECSEL || layer == CAT_PLAYSEL) {
+            assert(has_caption(screen, a->captions[serious][2]));
+            continue;
+        }
+        assert(has_caption(screen, a->captions[serious][0]));
+        if (layer == CAT_BRACKETS) {
+            pinchwing_pet_press(0, 1);
+            step(100);
+            pinchwing_pet_press(0, 11); /* {) is not a pair. */
+            step(100);
+            assert(has_caption(screen, a->captions[serious][1]));
+            pinchwing_pet_press(0, 20);
+            pinchwing_pet_press(0, 21); /* Quick [] within one frame. */
+            step(100);
+            assert(has_caption(screen, a->captions[serious][2]));
+            continue;
+        }
+        if (layer == CAT_BASE) {
+            for (int i = 0; i < 7; i++) {
+                press(0);
+                step(100);
+            }
+            assert(has_caption(screen, a->captions[serious][1]));
+        }
+        if (a->goal > 1) {
+            press(0);
+            step(100);
+            assert(has_caption(screen, a->captions[serious][1]));
+            step(1000); /* An old tap must not complete the next streak. */
+        }
+        for (unsigned int i = 0; i < a->goal; i++) {
+            press(i % 2);
+            step(100);
+            assert(has_caption(screen, a->captions[serious][i + 1 == a->goal ? 2 : 1]));
+        }
+    }
+}
+
 int main(void) {
     lv_init();
     lv_display_t *display = lv_display_create(240, 240);
@@ -84,8 +169,10 @@ int main(void) {
     static const char *const labels[] = {"Mouse", "92 WPM", "1600 DPI", "USB ready", "2/2 linked", "85%", "92%"};
     static const int positions[][3] = {{45,15,150}, {45,34,150}, {45,58,150},
         {25,75,110}, {135,75,80}, {50,211,70}, {120,211,70}};
+    lv_obj_t *layer_label = NULL;
     for (unsigned int i = 0; i < 7; i++) {
         lv_obj_t *label = lv_label_create(screen);
+        if (i == 0) layer_label = label;
         lv_label_set_text(label, labels[i]);
         lv_obj_set_pos(label, positions[i][0], positions[i][1]);
         lv_obj_set_width(label, positions[i][2]);
@@ -93,47 +180,52 @@ int main(void) {
         lv_obj_set_style_text_color(label, lv_color_white(), 0);
         lv_obj_set_style_text_font(label, i == 1 ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
     }
-    for (unsigned int scene = 0; scene < 13; scene++)
+    for (unsigned int scene = 0; scene < CAT_SCENE_COUNT; scene++)
         for (unsigned int phase = 0; phase < 2; phase++)
             assert(cat_overlay_frames[scene][phase].count <= 24);
+    for (unsigned int scene = 0; scene < CAT_LAYER_COUNT; scene++)
+        for (unsigned int mode = 0; mode < 2; mode++)
+            assert(cat_overlay_frames[cat_activities[scene].icon[mode]][0].count == 1);
     for (unsigned int round = 0; round < 3; round++) {
-        for (unsigned int layer = 0; layer < 11; layer++) {
+        if (round) pinchwing_pet_toggle_serious();
+        for (unsigned int layer = 0; layer < ZMK_KEYMAP_LAYERS_LEN; layer++) {
+            lv_label_set_text(layer_label, zmk_keymap_layer_name(layer));
             test_layers = 1 | (1U << layer);
             test_wpm = 95;
             for (unsigned int frame = 0; frame < 40; frame++) {
-                pinchwing_pet_press(frame % 2);
+                if (layer == CAT_BRACKETS) pinchwing_pet_press(0, 1 + frame % 2);
+                else press(frame % 2);
                 step(100);
             }
-            screenshot(layer);
-            test_layers |= 1U << 10;
+            if (layer == CAT_BASE) {
+                assert(has_caption(screen, round == 1 ? "BILLABLE HOURS" : "HYPERSPACE: MEOW"));
+            }
+            screenshot(round == 1 ? "serious" : "layer", layer);
+            test_layers |= 1U << CAT_RECORDING;
             for (unsigned int frame = 0; frame < 20; frame++) step(100);
             test_wpm = 0;
             step(16000);
             step(3000);
-            pinchwing_pet_press(0);
-            pinchwing_pet_press(1);
+            press(0);
+            press(1);
             step(100);
         }
     }
-    /* Recording remains an overlay when another working layer is active. */
-    test_layers = 1 | (1U << 3) | (1U << 10);
-    step(100);
-    assert(has_caption(screen, "almost had it!"));
-    step(1000);
-    assert(has_caption(screen, "stay right there..."));
-    step(16000);
-    assert(has_caption(screen, "truce until further notice"));
-    pinchwing_pet_press(0);
-    step(100);
-    check_paw_order(screen);
+    lv_label_set_text(layer_label, zmk_keymap_layer_name(CAT_MOUSE));
+    check_reactions(screen, false, CAT_MOUSE);
+    pinchwing_pet_toggle_serious();
+    const unsigned int locked_mouse = ZMK_KEYMAP_LAYERS_LEN - 1;
+    lv_label_set_text(layer_label, zmk_keymap_layer_name(locked_mouse));
+    check_reactions(screen, true, locked_mouse);
+    pinchwing_pet_toggle_serious();
     test_layers = 1;
     test_wpm = 0;
-    pinchwing_pet_press(0);
+    press(0);
     step(100);
     assert(has_caption(screen, "all paws on deck"));
     lv_mem_monitor_t memory;
     lv_mem_monitor(&memory);
-    printf("PASS: all layers, recording overlay, idle/wake, warp; %u flushes; heap free %zu, largest %zu\n",
+    printf("PASS: all layers, both modes, swats, streaks, recording, idle/wake, warp; %u flushes; heap free %zu, largest %zu\n",
            flushes, memory.free_size, memory.free_biggest_size);
     return 0;
 }

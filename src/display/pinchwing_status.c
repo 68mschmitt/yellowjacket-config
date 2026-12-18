@@ -37,7 +37,7 @@ static int identify_half(const zmk_event_t *eh) {
         atomic_set(&side_by_source[ev->source], (positions[ev->position] & 0xff) < 16 ? 1 : 2);
 #if IS_ENABLED(CONFIG_SHIELD_PINCHWING_ROUND)
         if (ev->state) {
-            pinchwing_pet_press((positions[ev->position] & 0xff) < 16 ? 0 : 1);
+            pinchwing_pet_press((positions[ev->position] & 0xff) < 16 ? 0 : 1, ev->position);
         }
 #endif
     }
@@ -69,7 +69,8 @@ static void count_split_links(struct bt_conn *conn, void *user_data) {
 static void refresh(lv_timer_t *timer) {
     char text[80];
     zmk_keymap_layer_index_t index = zmk_keymap_highest_layer_active();
-    const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(index));
+    zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(index);
+    const char *name = zmk_keymap_layer_name(id);
     if (IS_ENABLED(CONFIG_SHIELD_PINCHWING_ROUND) && name && name[0]) {
         snprintf(text, sizeof(text), "%s", name);
     } else {

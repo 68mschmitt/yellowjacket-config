@@ -2,6 +2,12 @@
 #include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
 #include <zephyr/dt-bindings/display/panel.h>
 
+/* These System bindings belong to the round receiver only. */
+#define PINCHWING_ROUND_RECEIVER
+#define YJ_SYSTEM_W &pw_boot 0 0
+#define YJ_SYSTEM_S &serious
+#define YJ_SYSTEM_Y &pw_boot 0 0
+
 &pinctrl {
     round_spi_default: round_spi_default {
         group1 {
@@ -27,6 +33,23 @@
 };
 
 / {
+    behaviors {
+        serious: serious_mode {
+            compatible = "zmk,behavior-pinchwing-serious";
+            #binding-cells = <0>;
+            display-name = "Serious Mode";
+        };
+        /* Preserve the physical key's event source for peripheral resets.
+         * The L+U combo below the keymap uses the same guard on the central. */
+        pw_boot: guarded_bootloader {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <1200>;
+            bindings = <&bootloader>, <&none>;
+        };
+    };
+
     chosen {
         zephyr,display = &round_display;
     };

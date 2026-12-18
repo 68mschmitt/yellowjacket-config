@@ -7,6 +7,7 @@
 #include <zmk/keymap.h>
 #include "pinchwing_pet.h"
 #include "bongo_cat.h"
+#include "cat_overlays.h"
 #include "pinchwing_scenes.h"
 #if IS_ENABLED(CONFIG_PINCHWING_DISPLAY_DIAGNOSTICS)
 #include <zephyr/logging/log.h>
@@ -24,10 +25,11 @@ static void render_complete(lv_event_t *event) {
 /* Hysteresis avoids repeatedly entering/exiting warp near a single threshold. */
 #define WARP_ENTER_WPM 80
 #define WARP_EXIT_WPM 65
-#define FRAME_MS 100
 #define STAR_COUNT 16
 
 static atomic_t presses[2];
+static atomic_t brackets;
+static atomic_t serious;
 static atomic_val_t seen[2];
 static uint32_t last_press, paw_until[2];
 static lv_obj_t *cat, *caption;
@@ -37,26 +39,26 @@ static lv_obj_t *stars[STAR_COUNT];
 static unsigned int radius[STAR_COUNT], frame, warp;
 static bool warping;
 static unsigned int last_layer = UINT32_MAX;
-static bool last_recording;
+static bool last_recording, last_serious;
 static unsigned int foreground_mask = UINT32_MAX;
 
 /* Select by keymap names so transparent Recording doesn't hide a working layer. */
 static unsigned int scene_layer(bool *recording) {
-    static const char *const names[] = {
-        "Base", "Number", "Arrows", "Mouse", "Functions", "System",
-        "Brackets", "No Mods", "RecSel", "PlaySel", "Recording",
-    };
     *recording = false;
-    unsigned int selected = 0;
+    unsigned int selected = CAT_BASE;
     for (unsigned int index = 0; index < ZMK_KEYMAP_LAYERS_LEN; index++) {
         zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(index);
         if (!zmk_keymap_layer_active(id)) {
             continue;
         }
         const char *name = zmk_keymap_layer_name(id);
-        for (unsigned int i = 0; name && i < ARRAY_SIZE(names); i++) {
-            if (strcmp(name, names[i]) == 0) {
-                if (i == 10) {
+        if (name && strcmp(name, "Mouse 90 CW") == 0) {
+            selected = CAT_MOUSE;
+            continue;
+        }
+        for (unsigned int i = 0; name && i < CAT_LAYER_COUNT; i++) {
+            if (strcmp(name, cat_activities[i].name) == 0) {
+                if (i == CAT_RECORDING) {
                     *recording = true;
                 } else {
                     selected = i;
@@ -65,7 +67,7 @@ static unsigned int scene_layer(bool *recording) {
             }
         }
     }
-    return *recording && selected == 0 ? 10 : selected;
+    return *recording && selected == CAT_BASE ? CAT_RECORDING : selected;
 }
 
 /* Unit-ish radial vectors, scaled by 100; no floating point required. */
@@ -76,10 +78,24 @@ static const int8_t directions[STAR_COUNT][2] = {
     {0, -100}, {38, -92}, {71, -71}, {92, -38},
 };
 
-void pinchwing_pet_press(unsigned int side) {
+void pinchwing_pet_press(unsigned int side, unsigned int position) {
+    /* Brackets layer: F/P = {}, S/T = (), C/D = []. Keep just the six
+     * flags until the next display tick so quick pairs survive a single frame. */
+    static const uint8_t pairs[] = {
+        [1] = BIT(0), [2] = BIT(3), [10] = BIT(1), [11] = BIT(4),
+        [20] = BIT(2), [21] = BIT(5),
+    };
     if (side < 2) {
+        if (position < ARRAY_SIZE(pairs) && pairs[position]) {
+            atomic_or(&brackets, pairs[position]);
+        }
         atomic_inc(&presses[side]);
     }
+}
+
+void pinchwing_pet_toggle_serious(void) {
+    /* A binding can run on an input thread, even before the display exists. */
+    atomic_xor(&serious, 1);
 }
 
 static lv_obj_t *shape(lv_obj_t *parent, int x, int y, int w, int h,
@@ -101,13 +117,16 @@ static void animate(lv_timer_t *timer) {
     unsigned int wpm = zmk_wpm_get_state();
     bool recording;
     unsigned int layer = scene_layer(&recording);
-    if (layer != last_layer || recording != last_recording) {
+    bool work = atomic_get(&serious) != 0;
+    bool entered = layer != last_layer || work != last_serious;
+    if (entered || recording != last_recording) {
         last_press = now;
         last_layer = layer;
+        last_serious = work;
         last_recording = recording;
     }
     frame++;
-    if (layer != 0) {
+    if (layer != CAT_BASE) {
         warping = false;
         warp = 0;
     } else if (wpm >= WARP_ENTER_WPM) {
@@ -117,9 +136,12 @@ static void animate(lv_timer_t *timer) {
     }
     /* 1.7 seconds to accelerate, 2.5 seconds to settle back into cruise. */
     warp = warping ? MIN(100, warp + 6) : (warp > 4 ? warp - 4 : 0);
+    unsigned int taps = 0, sides = 0;
     for (int side = 0; side < 2; side++) {
         atomic_val_t count = atomic_get(&presses[side]);
         if (count != seen[side]) {
+            taps += (uint32_t)count - (uint32_t)seen[side];
+            sides |= BIT(side);
             seen[side] = count;
             last_press = now;
             paw_until[side] = now + 180;
@@ -147,8 +169,13 @@ static void animate(lv_timer_t *timer) {
         }
         pose = next_pose;
     }
-    bool active = (uint32_t)(now - last_press) < 600;
-    pinchwing_scenes_update(layer, recording, sleeping, active, frame);
+    const struct pinchwing_frame state = {
+        .now = now, .frame = frame, .layer = layer, .presses = taps, .sides = sides,
+        .brackets = atomic_set(&brackets, 0),
+        .entered = entered, .serious = work, .recording = recording, .sleeping = sleeping,
+        .active = (uint32_t)(now - last_press) < 600,
+    };
+    const char *text = pinchwing_scenes_update(&state);
     /* Siblings allow each paw to cross the prop plane independently. */
     unsigned int moving_mask = 0;
     for (int side = 0; side < 2; side++) {
@@ -187,9 +214,12 @@ static void animate(lv_timer_t *timer) {
                        120 + dy * (int)radius[i] / 100 - h / 2);
         lv_obj_set_style_bg_opa(stars[i], 60 + warp * 195 / 100, 0);
     }
-    const char *text = sleeping ? (layer == 3 ? "truce until further notice" : "catnap on the job") :
-                       warping ? (warp < 100 ? "ENGAGING NYAN DRIVE" : "HYPERSPACE: MEOW") :
-                       warp ? "returning to orbit..." : pinchwing_scenes_caption(layer, active && layer != 0);
+    if (warping) {
+        text = work ? (warp < 100 ? "Deadline detected" : "BILLABLE HOURS") :
+                      (warp < 100 ? "ENGAGING NYAN DRIVE" : "HYPERSPACE: MEOW");
+    } else if (warp) {
+        text = work ? "Back to meetings" : "returning to orbit...";
+    }
     if (strcmp(lv_label_get_text(caption), text) != 0) {
         lv_label_set_text(caption, text);
     }
@@ -225,7 +255,7 @@ void pinchwing_pet_create(lv_obj_t *screen) {
         lv_image_set_src(paw_images[side], &sprite->image);
         lv_obj_set_pos(paw_images[side], 24 + sprite->x, 92 + sprite->y);
     }
-    pinchwing_scenes_create(screen);
+    pinchwing_scenes_create(screen, cat);
     caption = lv_label_create(screen);
     lv_obj_set_pos(caption, 20, 190);
     lv_obj_set_width(caption, 200);
@@ -235,5 +265,5 @@ void pinchwing_pet_create(lv_obj_t *screen) {
     lv_label_set_long_mode(caption, LV_LABEL_LONG_CLIP);
     lv_label_set_text(caption, "all paws on deck");
     last_press = k_uptime_get_32();
-    lv_timer_create(animate, FRAME_MS, NULL);
+    lv_timer_create(animate, PINCHWING_FRAME_MS, NULL);
 }
