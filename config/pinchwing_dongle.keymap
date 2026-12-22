@@ -2,18 +2,9 @@
 #include "yellowjacket_mouse.keymap"
 
 #ifdef PINCHWING_ROUND_RECEIVER
-#include <dt-bindings/zmk/input_transform.h>
-
-/* Appended after DMR_L. The held layer inherits yellowjacket_mouse.keymap
- * unchanged, including its original thumb keys and middle-click combo. */
-#define MLCK_L 11
-
+/* Backspace and both toggle combos use the inherited Mouse layer. */
 / {
     combos {
-        combo_tog_mouse_l { bindings = <&tog MLCK_L>; };
-        combo_tog_mouse_r { bindings = <&tog MLCK_L>; };
-        mouse_middle { layers = <MOUS_L MLCK_L>; };
-
         /* ZMK invokes combos on the central (the dongle). W and Y on
          * System are ordinary bindings so they target their own halves. */
         boot_round {
@@ -23,35 +14,14 @@
             bindings = <&pw_boot 0 0>;
         };
     };
-
-    mouse_listener {
-        /* First active override wins, including while Backspace is held.
-         * The receiver's default zero scaler still gates off-layer motion. */
-        /delete-node/ mouse_layer;
-        locked_mouse {
-            layers = <MLCK_L>;
-            /* Screen coordinates: (dx, dy) -> (-dy, dx). */
-            input-processors = <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)>;
-        };
-        held_mouse {
-            layers = <MOUS_L>;
-            input-processors = <&zip_xy_scaler 1 1>;
-        };
-    };
 };
-#endif
-
-/* Pinchwing dongle mouse layer: right-hand cluster around the home row.
+#else
+/* Other Pinchwing dongle builds: right-hand cluster around the home row.
  *   K = left click   J = right click   M = scroll up   N = scroll down
  *   H = scroll left  L = scroll right  Backspace = MB4  Enter = MB5 */
 / {
     keymap {
-#ifdef PINCHWING_ROUND_RECEIVER
-        mouse_lock_layer {
-            display-name = "Mouse 90 CW";
-#else
         mouse_layer {
-#endif
             bindings = <
                         &mkp MB2 &mkp MB3 &mkp MB1 &dpi 1   &mkp MB2       &msc SCRL_RIGHT &trans         &trans
                 &trans  &trans   &trans   &trans   &dpi 0   &msc SCRL_UP   &msc SCRL_DOWN  &trans         &trans &trans
@@ -61,3 +31,4 @@
         };
     };
 };
+#endif

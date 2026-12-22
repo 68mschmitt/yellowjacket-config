@@ -5,27 +5,27 @@
 These experiments run on the **Pinchwing round receiver**. Keep the existing
 half firmware and pairing. The plain and SHARP receivers keep their controls.
 
-- **Hold Backspace:** use the original **Mouse** layer while held.
-- **Tap Tab + V or Enter + K together:** toggle the separate **Mouse 90 CW**
-  layer. Rightward motion moves the pointer down; downward motion moves it
-  left. Use either combo again to unlock. While locked, Backspace is MB4.
+- **Hold Backspace:** use **Mouse** until you release it.
+- **Tap Tab + V or Enter + K together:** lock **Mouse**. Use either combo
+  again to unlock. The buttons and pointer directions are the same as when
+  you hold Backspace.
 - **Hold X for System, then tap S:** toggle **Serious Mode**. The cat puts on
   a tie and gets to work. Repeat to clock out. This is a local display action;
   the host receives no S keystroke. A reboot starts in normal mode.
 - **Update firmware:** see the [per-board bootloader shortcuts](auto-flash.md).
 
-| Action | Mouse (held) | Mouse 90 CW (locked) |
-| --- | --- | --- |
-| Left / right click | L / Y | K / J |
-| Scroll up / down | U / E | M / N |
-| Scroll left / right | H / period | H / L |
-| MB4 / MB5 | N / I | Backspace / Enter |
-| Middle click | Comma or U + E | U + E |
-| DPI up / down | J / M or B / G | B / G |
+| Action | Mouse (held or locked) |
+| --- | --- |
+| Left / right click | L / Y |
+| Scroll up / down | U / E |
+| Scroll left / right | H / period |
+| MB4 / MB5 | N / I |
+| Middle click | Comma or U + E |
+| DPI up / down | J / M or B / G |
 
-Both layers keep W/F/P for right/middle/left click and share the mouse
-chase. `config/pinchwing_dongle.keymap` selects the optical transform by
-layer. The receiver suppresses optical motion outside both layers.
+W/F/P also give right/middle/left click. The round receiver uses the **Mouse**
+layer from `config/yellowjacket_mouse.keymap` and ignores optical motion
+when that layer is inactive.
 
 ## Playing along
 
@@ -104,9 +104,9 @@ python3 scripts/check-pinchwing-uf2.py /path/to/pinchwing_dongle_round.uf2
 ```
 
 The display test compiles the actual renderer against the firmware's LVGL
-checkout with a 48 KiB heap. It checks both mouse scenes, swats, streaks,
+checkout with a 48 KiB heap. It checks the mouse chase, swats, streaks,
 both modes, recording over another layer, sleep/wake, and warp, and writes native-resolution
 PPM captures under `build/tests/pinchwing-display/`. After a round build with
-`make ready-dongle`, `make test-flash` checks the merged keymap, optical
-transforms and bootloader bindings. Verify pointer movement, SPI timing and
+`make ready-dongle TARGETS=round`, `make test-flash` checks the merged keymap,
+pointer orientation and bootloader bindings. Verify pointer movement, SPI timing and
 on-device appearance on hardware.

@@ -74,12 +74,12 @@ static void screenshot(const char *name, unsigned int layer) {
     fclose(out);
 }
 
-static void check_reactions(lv_obj_t *screen, bool serious, unsigned int mouse_layer) {
+static void check_reactions(lv_obj_t *screen, bool serious) {
     test_wpm = 0;
     /* Stop on a different layer first so the next entry resets the chase. */
     test_layers = 1 | (1U << CAT_FUNCTIONS);
     step(100);
-    test_layers = 1 | (1U << mouse_layer) | (1U << CAT_RECORDING);
+    test_layers = 1 | (1U << CAT_MOUSE) | (1U << CAT_RECORDING);
     step(100);
     const char *const *caption = cat_activities[CAT_MOUSE].captions[serious];
     assert(has_caption(screen, caption[0]));
@@ -212,11 +212,9 @@ int main(void) {
         }
     }
     lv_label_set_text(layer_label, zmk_keymap_layer_name(CAT_MOUSE));
-    check_reactions(screen, false, CAT_MOUSE);
+    check_reactions(screen, false);
     pinchwing_pet_toggle_serious();
-    const unsigned int locked_mouse = ZMK_KEYMAP_LAYERS_LEN - 1;
-    lv_label_set_text(layer_label, zmk_keymap_layer_name(locked_mouse));
-    check_reactions(screen, true, locked_mouse);
+    check_reactions(screen, true);
     pinchwing_pet_toggle_serious();
     test_layers = 1;
     test_wpm = 0;

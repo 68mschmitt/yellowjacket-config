@@ -28,29 +28,30 @@ class RoundKeymapTest(unittest.TestCase):
 
     def test_held_and_locked_mouse(self):
         self.assertEqual(self.layers[3], "mouse_layer")
-        self.assertEqual(self.layers[11], "mouse_lock_layer")
+        self.assertEqual([layer for layer in self.layers if "mouse" in layer], ["mouse_layer"])
         self.assertEqual(self.keys["default_layer"][30], "lt_qk 0x3 0x7002a")
-        for side in ("l", "r"):
-            self.assertIn("bindings = < &tog 0xb >", node(self.dts, "combo_tog_mouse_" + side))
-        self.assertIn("layers = < 0x3 0xb >", node(self.dts, "mouse_middle"))
-        held = self.keys["mouse_layer"]
-        locked = self.keys["mouse_lock_layer"]
-        # Left/right click, vertical scroll and back/forward, respectively.
-        actions = ["mkp 0x1", "mkp 0x2", "msc 0x14", "msc 0xffec", "mkp 0x8", "mkp 0x10"]
-        self.assertEqual([held[i] for i in (5, 7, 6, 15, 14, 16)], actions)
-        self.assertEqual([locked[i] for i in (23, 4, 13, 14, 30, 31)], actions)
-        self.assertEqual([held[4], held[13], held[30], held[31]], ["dpi 0x1", "dpi 0x0", "trans", "trans"])
+        for side, positions in (("l", "0x1d 0x16"), ("r", "0x1f 0x17")):
+            combo = node(self.dts, "combo_tog_mouse_" + side)
+            self.assertIn(f"key-positions = < {positions} >", combo)
+            self.assertIn("bindings = < &tog 0x3 >", combo)
+        middle = node(self.dts, "mouse_middle")
+        self.assertIn("layers = < 0x3 >", middle)
+        self.assertIn("key-positions = < 0x6 0xf >", middle)
+        self.assertIn("bindings = < &mkp 0x4 >", middle)
 
-    def test_optical_overrides(self):
+        mouse = self.keys["mouse_layer"]
+        # L/Y clicks, U/E scroll, N/I back/forward, J/M DPI, transparent thumbs.
+        self.assertEqual([mouse[i] for i in (5, 7, 6, 15, 14, 16)],
+                         ["mkp 0x1", "mkp 0x2", "msc 0x14", "msc 0xffec", "mkp 0x8", "mkp 0x10"])
+        self.assertEqual([mouse[i] for i in (4, 13, 30, 31)], ["dpi 0x1", "dpi 0x0", "trans", "trans"])
+
+    def test_unrotated_motion_only_on_mouse(self):
         listener = self.dts.split("mouse_listener {", 1)[1].split("\n\t};", 1)[0]
-        self.assertIn("&zip_xy_scaler 0x0 0x1", listener.split("locked_mouse {", 1)[0])
-        self.assertLess(listener.index("locked_mouse {"), listener.index("held_mouse {"))
-        locked = node(listener, "locked_mouse")
-        self.assertIn("layers = < 0xb >", locked)
-        self.assertIn("&zip_xy_transform 0x3", locked)  # Swap XY, then negate X.
-        held = node(listener, "held_mouse")
-        self.assertIn("layers = < 0x3 >", held)
-        self.assertIn("&zip_xy_scaler 0x1 0x1", held)
+        self.assertNotIn("&zip_xy_transform", listener)
+        self.assertIn("input-processors = < &zip_xy_scaler 0x0 0x1 >", listener.split("mouse_layer {", 1)[0])
+        mouse = node(listener, "mouse_layer")
+        self.assertIn("layers = < 0x3 >", mouse)
+        self.assertIn("input-processors = < &zip_xy_scaler 0x1 0x1 >", mouse)
 
     def test_guarded_bootloader_on_system(self):
         self.assertEqual(self.layers[5], "sys_layer")

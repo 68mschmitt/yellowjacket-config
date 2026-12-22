@@ -52,10 +52,6 @@ static unsigned int scene_layer(bool *recording) {
             continue;
         }
         const char *name = zmk_keymap_layer_name(id);
-        if (name && strcmp(name, "Mouse 90 CW") == 0) {
-            selected = CAT_MOUSE;
-            continue;
-        }
         for (unsigned int i = 0; name && i < CAT_LAYER_COUNT; i++) {
             if (strcmp(name, cat_activities[i].name) == 0) {
                 if (i == CAT_RECORDING) {

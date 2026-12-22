@@ -85,8 +85,9 @@ in hardware testing. To check for a regression:
    At `2/2 linked`, hold Backspace, draw quick circles and diagonals, and
    stop abruptly. Check for stutter or motion continuing after the stop.
 3. Repeat with **left first**, keeping the same DPI and surface. Compare
-   both orders again with **Mouse 90 CW** locked. Also try reconnecting one
-   half while the other stays connected.
+   both orders again with **Mouse** locked using Tab + V or Enter + K.
+   Check that pointer directions match the Backspace test. Also try
+   reconnecting one half while the other stays connected.
 
 ## Hardware verification gap
 
